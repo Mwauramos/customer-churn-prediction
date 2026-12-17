@@ -8,6 +8,32 @@ An end-to-end, reproducible machine-learning project using the Iranian Churn dat
 
 The local analysis pipeline, model comparison, evaluation report, explainability outputs, tests, and Streamlit demo are implemented. The analysis is exploratory: this anonymized, single-period dataset has no customer identifier or dated snapshots, so it cannot establish future-period performance or produce an operational outreach list.
 
+## Held-out model results
+
+The selected histogram gradient-boosting model achieved **0.953 PR-AUC**, **0.987 ROC-AUC**, **0.857 recall**, and **0.913 precision** on a grouped test partition of 628 records. The demonstration threshold (0.42) was selected on validation data to maximize F1. These results describe this dataset and split; they are not evidence of performance on current customers or other telecom providers.
+
+| Test metric | Result |
+|---|---:|
+| PR-AUC | 0.953 |
+| ROC-AUC | 0.987 |
+| Recall | 0.857 |
+| Precision | 0.913 |
+| Brier score | 0.027 |
+
+### Model evaluation
+
+![Precision-recall curve for the held-out test partition](reports/figures/precision_recall_curve.png)
+
+![Calibration curve for the held-out test partition](reports/figures/calibration_curve.png)
+
+### Churn patterns and model explanation
+
+![Churn prevalence in the UCI dataset](reports/figures/churn_prevalence.png)
+
+![SHAP summary plot for the selected model](reports/figures/shap_summary.png)
+
+Read the [full analysis report](reports/analysis_report.md) for data-quality findings, model comparison, age-group results, and interpretation limits.
+
 ## Results and artifacts
 
 Run the analysis once to create `models/` and generated `reports/` outputs. The report includes data checks, EDA, grouped train/validation/test evaluation, threshold selection, calibration, age-group performance, limitations, and reproducibility notes.
