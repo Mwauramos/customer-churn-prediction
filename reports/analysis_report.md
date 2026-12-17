@@ -38,6 +38,14 @@ This is an exploratory analysis; tests were not pre-registered. The table below 
 
 Multiple-comparison-adjusted EDA output is in `tables/churn_associations.csv`. Figures are in `figures/`.
 
+![Churn prevalence](figures/churn_prevalence.png)
+
+![Feature distributions by recorded churn outcome](figures/feature_distributions_by_churn.png)
+
+![Spearman associations among numeric fields](figures/spearman_correlations.png)
+
+![Recorded churn rate by age group](figures/churn_by_age_group.png)
+
 ## Modeling and evaluation
 
 Splits were approximately 60/20/20 and stratified by target while grouped by identical predictor profiles. All preprocessing is part of the training pipeline. Four-fold stratified group cross-validation is run on the training split. The Random Forest is tuned with a compact average-precision search on those training folds. Validation PR-AUC selects the model and validation F1 selects the operating threshold. The test set is used once for final reporting.
@@ -71,7 +79,15 @@ Splits were approximately 60/20/20 and stratified by target while grouped by ide
 | Brier score | 0.027 |
 | Confusion counts (TN / FP / FN / TP) | 522 / 8 / 14 / 84 |
 
-See `figures/roc_curve.png`, `precision_recall_curve.png`, `calibration_curve.png`, and `confusion_matrix.png`. Calibration is assessed visually and with Brier score; this sample alone does not establish that probabilities will remain calibrated in future customers.
+![Held-out ROC curve](figures/roc_curve.png)
+
+![Held-out precision–recall curve](figures/precision_recall_curve.png)
+
+![Held-out probability calibration](figures/calibration_curve.png)
+
+![Held-out confusion matrix](figures/confusion_matrix.png)
+
+Calibration is assessed visually and with Brier score; this sample alone does not establish that probabilities will remain calibrated in future customers.
 
 ### Global model explanation
 
@@ -88,7 +104,11 @@ Permutation importance is computed on validation data as the drop in PR-AUC when
 | distinct_called_numbers |            0.0420 |          0.0097 |
 | age_group               |            0.0364 |          0.0089 |
 
-SHAP values are generated for the fitted estimator when the optional SHAP dependency can explain it; `figures/shap_summary.png` and `tables/shap_values.csv` provide the calculation. The SHAP output explains this fitted model on this sample and does not establish why customers churn.
+SHAP summary and values were generated using a permutation explainer on raw feature inputs.
+
+![SHAP summary for the selected model](figures/shap_summary.png)
+
+Permutation importance and SHAP values explain this fitted model's predictions on this sample; neither establishes why customers churn. SHAP is computed by perturbing raw feature values and passing them through the complete fitted preprocessing and prediction pipeline.
 
 ## Age-group performance check
 
@@ -110,7 +130,7 @@ For one reproducible illustration only, the top **25** highest-risk anonymous he
 
 ## Reproducibility
 
-Run from the project root after installing `requirements.txt`:
+Run from the project root after installing the pinned `requirements-lock.txt`:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\run_analysis.py

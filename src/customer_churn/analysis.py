@@ -31,7 +31,7 @@ def fairness_table(df: pd.DataFrame, model_result: dict) -> pd.DataFrame:
 
 
 def write_report(df: pd.DataFrame, out: Path, quality: dict, associations: pd.DataFrame,
-                 result: dict, fairness: pd.DataFrame) -> None:
+                 result: dict, fairness: pd.DataFrame, shap_status: str) -> None:
     cmp = result["comparison"]
     test_m = result["metadata"]["test_metrics_at_selected_threshold"]
     threshold = result["threshold"]
@@ -50,6 +50,7 @@ def write_report(df: pd.DataFrame, out: Path, quality: dict, associations: pd.Da
         "expected_customer_value_proxy_retained_under_assumption": proxy_exposure * scenario_effect,
         "illustrative_contact_cost_total": len(top25) * scenario_contact_cost}])
     scenario.to_csv(out / "tables" / "illustrative_retention_scenario.csv", index=False)
+    shap_figure = "![SHAP summary for the selected model](figures/shap_summary.png)" if (out / "figures" / "shap_summary.png").exists() else ""
     age_md = fairness.to_markdown(index=False, floatfmt=".3f") if len(fairness) else "No age groups had sufficient held-out records."
     assoc_md = associations[["feature", "test", "effect", "effect_label", "p_adjusted_holm", "details"]].head(12).to_markdown(index=False, floatfmt=".3g")
     cmp_md = cmp[["feature_set", "model", "cv_pr_auc_mean", "validation_pr_auc", "validation_roc_auc"]].to_markdown(index=False, floatfmt=".3f")
@@ -82,6 +83,14 @@ This is an exploratory analysis; tests were not pre-registered. The table below 
 
 Multiple-comparison-adjusted EDA output is in `tables/churn_associations.csv`. Figures are in `figures/`.
 
+![Churn prevalence](figures/churn_prevalence.png)
+
+![Feature distributions by recorded churn outcome](figures/feature_distributions_by_churn.png)
+
+![Spearman associations among numeric fields](figures/spearman_correlations.png)
+
+![Recorded churn rate by age group](figures/churn_by_age_group.png)
+
 ## Modeling and evaluation
 
 Splits were approximately 60/20/20 and stratified by target while grouped by identical predictor profiles. All preprocessing is part of the training pipeline. Four-fold stratified group cross-validation is run on the training split. The Random Forest is tuned with a compact average-precision search on those training folds. Validation PR-AUC selects the model and validation F1 selects the operating threshold. The test set is used once for final reporting.
@@ -104,7 +113,15 @@ Splits were approximately 60/20/20 and stratified by target while grouped by ide
 | Brier score | {test_m['brier']:.3f} |
 | Confusion counts (TN / FP / FN / TP) | {test_m['tn']} / {test_m['fp']} / {test_m['fn']} / {test_m['tp']} |
 
-See `figures/roc_curve.png`, `precision_recall_curve.png`, `calibration_curve.png`, and `confusion_matrix.png`. Calibration is assessed visually and with Brier score; this sample alone does not establish that probabilities will remain calibrated in future customers.
+![Held-out ROC curve](figures/roc_curve.png)
+
+![Held-out precision–recall curve](figures/precision_recall_curve.png)
+
+![Held-out probability calibration](figures/calibration_curve.png)
+
+![Held-out confusion matrix](figures/confusion_matrix.png)
+
+Calibration is assessed visually and with Brier score; this sample alone does not establish that probabilities will remain calibrated in future customers.
 
 ### Global model explanation
 
@@ -112,7 +129,11 @@ Permutation importance is computed on validation data as the drop in PR-AUC when
 
 {top_md}
 
-SHAP values are generated for the fitted estimator when the optional SHAP dependency can explain it; `figures/shap_summary.png` and `tables/shap_values.csv` provide the calculation. The SHAP output explains this fitted model on this sample and does not establish why customers churn.
+{shap_status}
+
+{shap_figure}
+
+Permutation importance and SHAP values explain this fitted model's predictions on this sample; neither establishes why customers churn. SHAP is computed by perturbing raw feature values and passing them through the complete fitted preprocessing and prediction pipeline.
 
 ## Age-group performance check
 
@@ -128,7 +149,7 @@ For one reproducible illustration only, the top **{len(top25)}** highest-risk an
 
 ## Reproducibility
 
-Run from the project root after installing `requirements.txt`:
+Run from the project root after installing the pinned `requirements-lock.txt`:
 
 ```powershell
 .\\.venv\\Scripts\\python.exe scripts\\run_analysis.py
@@ -163,22 +184,24 @@ def run_all(root: str | Path) -> dict:
     model_result = fit_evaluate(df, reports)
     fairness = fairness_table(df, model_result)
     fairness.to_csv(reports / "tables" / "age_group_performance.csv", index=False)
-    write_report(df, reports, quality, associations, model_result, fairness)
-    # SHAP is optional because API support differs by estimator/runtime.
+    shap_summary = reports / "figures" / "shap_summary.png"
+    shap_values_path = reports / "tables" / "shap_values.csv"
+    shap_status_path = reports / "tables" / "shap_status.txt"
+    for stale in (shap_summary, shap_values_path, shap_status_path):
+        stale.unlink(missing_ok=True)
+    shap_status = "SHAP summary and values were generated using a permutation explainer on raw feature inputs."
     try:
         import shap
         import matplotlib.pyplot as plt
         features = model_result["metadata"]["features"]
-        pre = model_result["model"].named_steps["preprocess"]
-        background = pre.transform(model_result["train"][features].sample(min(100, len(model_result["train"])), random_state=2026))
+        background = model_result["train"][features].sample(min(100, len(model_result["train"])), random_state=2026)
         test_frame = model_result["test"][features].sample(min(100, len(model_result["test"])), random_state=2026)
-        sample = pre.transform(test_frame)
         def predict_probability(values):
             frame = pd.DataFrame(values, columns=features)
             return model_result["model"].predict_proba(frame)[:, 1]
-        masker = shap.maskers.Independent(background)
+        masker = shap.maskers.Independent(background.to_numpy())
         explainer = shap.Explainer(predict_probability, masker, algorithm="permutation", feature_names=features)
-        values = explainer(sample, max_evals=2 * len(features) + 1)
+        values = explainer(test_frame.to_numpy(), max_evals=2 * len(features) + 1)
         shap.plots.beeswarm(values, max_display=min(12, len(features)), show=False)
         plt.gcf().tight_layout(); plt.gcf().savefig(reports / "figures" / "shap_summary.png", dpi=180, bbox_inches="tight"); plt.close()
         vals = np.asarray(values.values)
@@ -186,7 +209,10 @@ def run_all(root: str | Path) -> dict:
         shap_df = pd.DataFrame(vals, columns=features)
         shap_df.insert(0, "record_number", test_frame.index.astype(int))
         shap_df.to_csv(reports / "tables" / "shap_values.csv", index=False)
-        (reports / "tables" / "shap_status.txt").unlink(missing_ok=True)
     except Exception as exc:
-        (reports / "tables" / "shap_status.txt").write_text(f"SHAP could not be produced: {type(exc).__name__}: {exc}\nPermutation importance is available instead.\n", encoding="utf-8")
+        shap_summary.unlink(missing_ok=True)
+        shap_values_path.unlink(missing_ok=True)
+        shap_status = f"SHAP generation failed ({type(exc).__name__}: {exc}); no SHAP outputs are included. Validation permutation importance is available instead."
+        shap_status_path.write_text(shap_status + "\n", encoding="utf-8")
+    write_report(df, reports, quality, associations, model_result, fairness, shap_status)
     return {"quality": quality, "model": model_result["metadata"], "report": reports / "analysis_report.md"}

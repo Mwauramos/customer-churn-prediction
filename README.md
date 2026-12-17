@@ -81,7 +81,7 @@ To run automated checks:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The executed EDA and model evaluation notebooks are `notebooks/02_exploratory_analysis.ipynb` and `notebooks/03_model_evaluation.ipynb`. The original guided data-understanding worksheet remains in `notebooks/01_data_understanding.ipynb`; open it in VS Code and select `.venv\Scripts\python.exe` as its kernel.
+All three notebooks are completed and executed: `notebooks/01_data_understanding.ipynb` documents data quality, `notebooks/02_exploratory_analysis.ipynb` covers exploratory analysis, and `notebooks/03_model_evaluation.ipynb` summarizes model evaluation. In VS Code, select `.venv\Scripts\python.exe` as the notebook kernel to reproduce them.
 
 ## Repository layout
 

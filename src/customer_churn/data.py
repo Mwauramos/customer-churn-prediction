@@ -4,6 +4,7 @@ import hashlib
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,9 @@ def load_data(path: str | Path = RAW_DATA) -> pd.DataFrame:
 
 
 def validate_data(df: pd.DataFrame) -> dict:
+    if df.columns.duplicated().any():
+        duplicates = df.columns[df.columns.duplicated()].tolist()
+        raise ValueError(f"Duplicate column names found: {duplicates}")
     required = {
         "call_failure", "complains", "subscription_length", "charge_amount",
         "seconds_of_use", "frequency_of_use", "frequency_of_sms",
@@ -48,6 +52,8 @@ def validate_data(df: pd.DataFrame) -> dict:
     non_numeric = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
     if non_numeric:
         raise ValueError(f"Expected numeric columns; found {non_numeric}")
+    if not np.isfinite(df.to_numpy(dtype=float)).all():
+        raise ValueError("Non-finite numeric values found")
     nonnegative = ["call_failure", "subscription_length", "charge_amount", "seconds_of_use",
                    "frequency_of_use", "frequency_of_sms", "distinct_called_numbers",
                    "age", "customer_value"]

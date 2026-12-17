@@ -1,6 +1,9 @@
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -31,3 +34,18 @@ def test_source_has_no_negative_usage_or_value_fields():
     fields = ["call_failure", "subscription_length", "charge_amount", "seconds_of_use",
               "frequency_of_use", "frequency_of_sms", "distinct_called_numbers", "age", "customer_value"]
     assert (df[fields] >= 0).all().all()
+
+
+def test_validation_rejects_non_finite_values():
+    df = load_data(ROOT / "data" / "raw" / "Customer Churn.csv")
+    df["call_failure"] = df["call_failure"].astype(float)
+    df.loc[df.index[0], "call_failure"] = np.inf
+    with pytest.raises(ValueError, match="Non-finite"):
+        validate_data(df)
+
+
+def test_validation_rejects_duplicate_column_names():
+    df = load_data(ROOT / "data" / "raw" / "Customer Churn.csv")
+    df.columns = ["churn" if i == 1 else column for i, column in enumerate(df.columns)]
+    with pytest.raises(ValueError, match="Duplicate column names"):
+        validate_data(df)

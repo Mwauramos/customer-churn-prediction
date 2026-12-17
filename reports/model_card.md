@@ -22,11 +22,11 @@ The run script creates approximate 60/20/20 grouped stratified train, validation
 
 ## Performance
 
-Run `scripts/run_analysis.py` to populate the model comparison, thresholded test metrics, ROC/precision-recall curves, calibration plot, and confusion matrix. The report records the resulting values. Performance on this dataset is not evidence of performance in future periods or other populations.
+The current run selected histogram gradient boosting on validation PR-AUC. On the grouped held-out test partition, it achieved PR-AUC 0.953, ROC-AUC 0.987, recall 0.857, precision 0.913, and Brier score 0.027 at the validation-selected F1 threshold of 0.42. The full metric table and plots are in `analysis_report.md` and `figures/`. Performance on this dataset is not evidence of performance in future periods or other populations.
 
 ## Explainability
 
-Permutation importance on validation data and optional SHAP plots describe the fitted model's behavior. Neither method identifies causal churn drivers. Correlated inputs can distribute importance.
+Permutation importance on validation data and a SHAP permutation summary describe the fitted model's behavior using raw feature inputs passed through the complete pipeline. Neither method identifies causal churn drivers. Correlated inputs can distribute importance. If SHAP generation fails in a new environment, the run records the failure and omits stale SHAP outputs; permutation importance remains available.
 
 ## Fairness and limitations
 
