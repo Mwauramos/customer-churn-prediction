@@ -109,4 +109,4 @@ tests/                   Automated data and split integrity checks
 
 ## License
 
-The source-code license has not yet been selected. Dataset attribution and its separate CC BY 4.0 terms are in [DATA_SOURCE.md](DATA_SOURCE.md).
+The project code is licensed under the [MIT License](LICENSE). The UCI dataset is separately licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and retains its attribution in [DATA_SOURCE.md](DATA_SOURCE.md).
