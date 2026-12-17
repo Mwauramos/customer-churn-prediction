@@ -40,16 +40,16 @@ with overview:
     c3.metric("Held-out PR-AUC", f"{selected.pr_auc:.3f}")
     c4.metric("Held-out recall", f"{selected.recall:.1%}")
     st.subheader("Churn prevalence")
-    st.image(str(REPORTS / "figures" / "churn_prevalence.png"), width="stretch")
+    st.image(str(REPORTS / "figures" / "churn_prevalence.png"), width=650)
     st.markdown("The publisher describes predictors as first-nine-month aggregates and the churn label at month 12, with a three-month planning gap. This file has no dates or customer ID, so it cannot support a genuine time-based backtest or operational outreach list.")
 
 with performance:
     st.subheader("Validation model comparison")
     st.dataframe(comparison[["feature_set", "model", "cv_pr_auc_mean", "validation_pr_auc", "validation_roc_auc"]], width="stretch", hide_index=True)
     col1, col2 = st.columns(2)
-    with col1: st.image(str(REPORTS / "figures" / "roc_curve.png"), caption="Held-out ROC curve", width="stretch")
-    with col2: st.image(str(REPORTS / "figures" / "precision_recall_curve.png"), caption="Held-out precision–recall curve", width="stretch")
-    st.image(str(REPORTS / "figures" / "calibration_curve.png"), caption="Held-out calibration check; see Brier score in report", width=500)
+    with col1: st.image(str(REPORTS / "figures" / "roc_curve.png"), caption="Held-out ROC curve", width=360)
+    with col2: st.image(str(REPORTS / "figures" / "precision_recall_curve.png"), caption="Held-out precision–recall curve", width=360)
+    st.image(str(REPORTS / "figures" / "calibration_curve.png"), caption="Held-out calibration check; see Brier score in report", width=450)
     st.dataframe(test_metrics, width="stretch", hide_index=True)
     st.caption(f"Final model: {metadata['model']} · {metadata['feature_set']} · validation-selected threshold {metadata['decision_threshold_validation_f1']:.2f}. The threshold is not a business optimum.")
 
@@ -129,9 +129,9 @@ with risk_page:
 
 with explain:
     st.subheader("Global validation-set permutation importance")
-    st.image(str(REPORTS / "figures" / "feature_importance.png"), width="stretch")
+    st.image(str(REPORTS / "figures" / "feature_importance.png"), width=650)
     shap_path = REPORTS / "figures" / "shap_summary.png"
-    if shap_path.exists(): st.image(str(shap_path), caption="SHAP summary on a sample of held-out records", width="stretch")
+    if shap_path.exists(): st.image(str(shap_path), caption="SHAP summary on a sample of held-out records", width=650)
     age_path = REPORTS / "tables" / "age_group_performance.csv"
     st.subheader("Descriptive age-group performance")
     st.dataframe(pd.read_csv(age_path), width="stretch", hide_index=True)
