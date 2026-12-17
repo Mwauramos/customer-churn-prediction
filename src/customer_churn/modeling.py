@@ -169,17 +169,20 @@ def fit_evaluate(df: pd.DataFrame, out_dir: str | Path) -> dict:
     from sklearn.calibration import calibration_curve
     import matplotlib.pyplot as plt
     from sklearn.metrics import ConfusionMatrixDisplay, PrecisionRecallDisplay, RocCurveDisplay
-    fig, ax = plt.subplots(figsize=(6, 6)); RocCurveDisplay.from_predictions(test[TARGET], test_prob, ax=ax)
+    fig, ax = plt.subplots(figsize=(8, 5)); RocCurveDisplay.from_predictions(test[TARGET], test_prob, ax=ax)
+    ax.set_aspect("auto")
     ax.set_title(f"Held-out ROC curve: {winner['model']}"); fig.tight_layout(); fig.savefig(figures_dir / "roc_curve.png", dpi=180); plt.close(fig)
-    fig, ax = plt.subplots(figsize=(6, 6)); PrecisionRecallDisplay.from_predictions(test[TARGET], test_prob, ax=ax)
+    fig, ax = plt.subplots(figsize=(8, 5)); PrecisionRecallDisplay.from_predictions(test[TARGET], test_prob, ax=ax)
+    ax.set_aspect("auto")
     ax.set_title(f"Held-out precision–recall curve: {winner['model']}"); fig.tight_layout(); fig.savefig(figures_dir / "precision_recall_curve.png", dpi=180); plt.close(fig)
     fig, ax = plt.subplots(figsize=(6, 6)); ConfusionMatrixDisplay.from_predictions(test[TARGET], test_prob >= threshold,
         display_labels=["Retained", "Churned"], cmap="Blues", ax=ax, colorbar=False)
     ax.set_title(f"Held-out confusion matrix at validation threshold {threshold:.2f}"); fig.tight_layout(); fig.savefig(figures_dir / "confusion_matrix.png", dpi=180); plt.close(fig)
     frac_pos, mean_pred = calibration_curve(test[TARGET], test_prob, n_bins=8, strategy="quantile")
-    fig, ax = plt.subplots(figsize=(6, 6)); ax.plot(mean_pred, frac_pos, marker="o", label="Model")
+    fig, ax = plt.subplots(figsize=(8, 5)); ax.plot(mean_pred, frac_pos, marker="o", label="Model")
     ax.plot([0, 1], [0, 1], linestyle="--", color="grey", label="Perfect calibration")
     ax.set(xlabel="Mean predicted probability", ylabel="Observed churn fraction", title="Held-out probability calibration"); ax.legend()
+    ax.set_aspect("auto")
     fig.tight_layout(); fig.savefig(figures_dir / "calibration_curve.png", dpi=180); plt.close(fig)
     fig, ax = plt.subplots(figsize=(8, 6)); view = imp.head(12).sort_values("importance_mean")
     ax.barh(view["feature"], view["importance_mean"], xerr=view["importance_sd"], color="#2563eb")
