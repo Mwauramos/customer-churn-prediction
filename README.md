@@ -77,7 +77,9 @@ The analysis command validates the source data, creates EDA tables and figures, 
 
 ### Optional public hosting
 
-The app is organized for Streamlit Community Cloud: select this repository, the `main` branch, `app.py`, and Python 3.14. The committed model bundle allows the app to start without retraining. The app uses the public UCI dataset and requires no secrets. Community Cloud hosting is free according to [Streamlit's deployment documentation](https://docs.streamlit.io/deploy/streamlit-community-cloud).
+**Live demo:** [Customer Churn Prediction & Risk Analytics](https://mwauramos-customer-churn.streamlit.app)
+
+The app is hosted on Streamlit Community Cloud from this repository's `main` branch and `app.py`, using Python 3.14. The committed model bundle allows the app to start without retraining. The app uses the public UCI dataset and requires no secrets. Community Cloud hosting is free according to [Streamlit's deployment documentation](https://docs.streamlit.io/deploy/streamlit-community-cloud).
 
 To run automated checks:
 
