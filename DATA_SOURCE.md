@@ -12,7 +12,7 @@
 
 UCI describes 3,150 rows, each representing a customer. Features other than `Churn` aggregate data from the first nine months. The churn label records customer status at the end of month 12; months 10–12 are described as a designated planning gap. UCI reports no missing values, which this project will independently verify.
 
-The current local copy was checked against those structural claims: it has 3,150 rows, 14 columns (13 predictors plus the target), and no missing cells. It contains 300 exact duplicate rows beyond the first. Because there is no customer identifier, we cannot determine whether these are duplicated records or different customers with identical field values, so we retain them and group identical predictor profiles within one data split. Fourteen predictor profiles have conflicting churn labels. `Charge Amount` includes value 10 although UCI's variable note describes a range through 9; those observations are flagged and retained without recoding.
+The analyzed source file matches those structural claims: it has 3,150 rows, 14 columns (13 predictors plus the target), and no missing cells. It contains 300 exact duplicate rows beyond the first. Without a customer identifier, the source cannot establish whether these rows are duplicate records or distinct customers with identical values. All rows are retained, and identical predictor profiles are grouped within a single data partition. Fourteen predictor profiles have conflicting churn labels. `Charge Amount` includes value 10 although UCI's variable note describes a range through 9; those observations are flagged and retained without recoding.
 
 ## Local source files
 

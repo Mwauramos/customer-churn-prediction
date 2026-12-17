@@ -55,7 +55,7 @@ with performance:
 
 with risk_page:
     st.subheader("Try a hypothetical profile")
-    st.caption("Enter non-identifying example values only. Inputs are scored locally by this demo; the probability is illustrative and is not a customer decision or a retention recommendation.")
+    st.caption("This form is for hypothetical, non-identifying examples only. Inputs are scored locally; the probability is illustrative, not a customer decision or retention recommendation.")
     code_labels = {
         "complains": {0: "No complaint recorded", 1: "Complaint recorded"},
         "tariff_plan": {1: "Plan 1 · pay-as-you-go", 2: "Plan 2 · contractual"},
@@ -125,7 +125,7 @@ with risk_page:
     proxy_exposure = float((selected_rows.predicted_churn_probability * selected_rows.customer_value).sum())
     expected_proxy_retained = proxy_exposure * intervention_effect
     st.metric("Expected retained customer-value proxy under assumptions", f"{expected_proxy_retained:,.1f}")
-    st.caption(f"Scenario contact cost total: {n_contact * contact_cost:,.1f}. Customer Value has no documented currency/revenue definition, and the assumed treatment effect is hypothetical. Do not interpret this as ROI or realized revenue.")
+    st.caption(f"Scenario contact cost total: {n_contact * contact_cost:,.1f}. Customer Value has no documented currency or revenue definition, and the assumed treatment effect is hypothetical. The scenario is not ROI or realized revenue.")
 
 with explain:
     st.subheader("Global validation-set permutation importance")

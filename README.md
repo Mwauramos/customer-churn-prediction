@@ -1,12 +1,12 @@
 # Customer Churn Prediction & Revenue Risk Analytics
 
-An end-to-end, reproducible machine-learning project using the Iranian Churn dataset from the [UCI Machine Learning Repository](https://doi.org/10.24432/C5JW3Z). It assesses churn risk from customer-level telecom attributes and demonstrates how model scores can inform carefully qualified retention scenarios.
+I developed this end-to-end churn analysis using the Iranian Churn dataset from the [UCI Machine Learning Repository](https://doi.org/10.24432/C5JW3Z). The project investigates whether customer attributes can estimate churn risk and how those estimates could support carefully qualified retention planning.
 
 > Predictive associations do not establish causes. UCI calls `Customer Value` a calculated value measure; it is not documented as audited revenue or a currency amount. The scenario analysis therefore reports value-proxy exposure, not revenue saved or ROI.
 
 ## Project status
 
-The local analysis pipeline, model comparison, evaluation report, explainability outputs, tests, and Streamlit demo are implemented. The analysis is exploratory: this anonymized, single-period dataset has no customer identifier or dated snapshots, so it cannot establish future-period performance or produce an operational outreach list.
+This repository contains a reproducible analysis pipeline, model comparison, evaluation report, explainability outputs, automated checks, and an interactive Streamlit demo. The analysis is exploratory: the anonymized, single-period dataset has no customer identifier or dated snapshots, so it cannot establish future-period performance or produce an operational outreach list.
 
 ## Held-out model results
 
@@ -48,7 +48,7 @@ The fitted model bundle is excluded by Git and should be rebuilt locally after c
 
 ## Data and methodology
 
-UCI reports 3,150 records, no missing values, predictors aggregated over months 1–9, a months 10–12 planning gap, and a churn label at month 12. The modeling code checks these claims against the downloaded file. It preserves exact duplicate rows because there is no customer ID to determine whether they are repeated customers or distinct customers with identical attributes. Identical predictor profiles are grouped so they do not cross data partitions.
+UCI reports 3,150 records, no missing values, predictors aggregated over months 1–9, a months 10–12 planning gap, and a churn label at month 12. The pipeline checks the structural claims against the downloaded file. All exact duplicate rows are retained because the dataset has no customer identifier to distinguish repeated records from different customers with identical attributes. Identical predictor profiles are grouped so they do not cross data partitions.
 
 The pipeline compares a prior-only dummy baseline, logistic regression, random forest, histogram gradient boosting, and XGBoost. It uses group-stratified cross-validation on training data, tunes the random forest on training folds, selects a model using validation PR-AUC, selects a demonstration threshold using validation F1, and evaluates the frozen choice once on the grouped test set. A sensitivity feature set excludes `Status` and `Customer Value`.
 
@@ -73,7 +73,7 @@ Activating the environment is optional. Calling its Python directly avoids Power
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-The first command validates the source data, creates EDA tables and figures, trains and compares models, writes held-out risk and evaluation outputs, calculates SHAP values, and saves the final model under `models/`. The second starts the local interactive demo. Do not use the anonymous sample rows as customer-contact records.
+The analysis command validates the source data, creates EDA tables and figures, trains and compares models, writes held-out risk and evaluation outputs, calculates SHAP values, and saves the final model under `models/`. The Streamlit command starts the local interactive demo. Held-out sample rows are anonymous examples, not an operational customer-contact list.
 
 To run automated checks:
 

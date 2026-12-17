@@ -69,7 +69,7 @@ These are associations and predictive estimates, not causal effects. `Customer V
 ## Data quality and scope
 
 - Missing cells: **{quality['missing_cells']}**.
-- Exact duplicate rows beyond the first: **{quality['exact_duplicate_rows_beyond_first']}**. The source has no customer identifier; identical rows could be distinct customers or duplicate records. We preserve every row and keep identical predictor profiles together across splits to reduce train/test leakage.
+- Exact duplicate rows beyond the first: **{quality['exact_duplicate_rows_beyond_first']}**. The source has no customer identifier; identical rows could be distinct customers or duplicate records. All rows are retained, and identical predictor profiles stay together across splits to reduce train/test leakage.
 - Unique predictor profiles: **{quality['unique_predictor_profiles']:,}**; profiles with conflicting churn labels: **{quality['profiles_with_conflicting_churn_labels']}**.
 - `Charge Amount` values observed: {quality['charge_amount_values']}. UCI describes it as an ordinal charge level with 0 as the lowest and 9 as the highest. Any 10 values are recorded as source anomalies and retained; there is no basis for silently recoding them.
 - The downloaded CSV headers contain inconsistent spacing; normalization is applied in memory only. The original CSV remains unchanged.
