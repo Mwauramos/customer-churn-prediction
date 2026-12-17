@@ -8,5 +8,7 @@ __pycache__/
 !.env.example
 /data/processed/*
 !/data/processed/.gitkeep
-/models/
+/models/*
+!/models/final_model.joblib
+!/models/model_metadata.json
 /reports/models/

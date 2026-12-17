@@ -44,7 +44,7 @@ Run the analysis once to create `models/` and generated `reports/` outputs. The 
 - [Model card](reports/model_card.md)
 - Figures and result tables: `reports/figures/` and `reports/tables/`
 
-The fitted model bundle is excluded by Git and should be rebuilt locally after cloning. The generated report, tables, and figures are retained under `reports/` so reviewers can inspect the current run. The raw source CSV and archive are included unchanged for reproducibility under the dataset's CC BY 4.0 license.
+The fitted model bundle and metadata are included so the Streamlit demo can start without retraining. The app's `requirements.txt` contains only its runtime dependencies; `requirements-lock.txt` pins the full analysis and notebook environment. The analysis script can rebuild the model and generated report outputs locally. The raw source CSV and archive are included unchanged for reproducibility under the dataset's CC BY 4.0 license.
 
 ## Data and methodology
 
@@ -75,6 +75,10 @@ Activating the environment is optional. Calling its Python directly avoids Power
 
 The analysis command validates the source data, creates EDA tables and figures, trains and compares models, writes held-out risk and evaluation outputs, calculates SHAP values, and saves the final model under `models/`. The Streamlit command starts the local interactive demo. Held-out sample rows are anonymous examples, not an operational customer-contact list.
 
+### Optional public hosting
+
+The app is organized for Streamlit Community Cloud: select this repository, the `main` branch, `app.py`, and Python 3.14. The committed model bundle allows the app to start without retraining. The app uses the public UCI dataset and requires no secrets. Community Cloud hosting is free according to [Streamlit's deployment documentation](https://docs.streamlit.io/deploy/streamlit-community-cloud).
+
 To run automated checks:
 
 ```powershell
@@ -91,7 +95,7 @@ notebooks/               Data understanding, EDA, and model evaluation
 src/customer_churn/      Data checks, EDA, modeling, reporting
 scripts/run_analysis.py  Rebuilds analysis outputs from the raw CSV
 reports/                 Generated report, figures, and result tables
-models/                  Locally generated model and metadata (ignored by Git)
+models/                  Model bundle and metadata used by the Streamlit demo
 app.py                   Local Streamlit demonstration
 tests/                   Automated data and split integrity checks
 ```
