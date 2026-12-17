@@ -1,39 +1,86 @@
 # Customer Churn Prediction & Revenue Risk Analytics
 
-An exploratory, reproducible machine-learning project using the Iranian Churn dataset from the UCI Machine Learning Repository. The goal is to assess whether customer information aggregated over months 1–9 can help predict churn recorded at month 12, then translate calibrated risk estimates into carefully qualified retention scenarios.
+An end-to-end, reproducible machine-learning project using the Iranian Churn dataset from the [UCI Machine Learning Repository](https://doi.org/10.24432/C5JW3Z). It assesses churn risk from customer-level telecom attributes and demonstrates how model scores can inform carefully qualified retention scenarios.
 
-Predictive associations will not be described as causes. `Customer Value` will not be treated as verified revenue without evidence about how UCI defines it. The project will be built phase by phase, with data timing and potential leakage assessed before modeling.
+> Predictive associations do not establish causes. UCI calls `Customer Value` a calculated value measure; it is not documented as audited revenue or a currency amount. The scenario analysis therefore reports value-proxy exposure, not revenue saved or ROI.
 
-## Status
+## Project status
 
-Phase 1 — local project foundation and source-data acquisition.
+The local analysis pipeline, model comparison, evaluation report, explainability outputs, tests, and Streamlit demo are implemented. The analysis is exploratory: this anonymized, single-period dataset has no customer identifier or dated snapshots, so it cannot establish future-period performance or produce an operational outreach list.
 
-## Project structure
+## Results and artifacts
 
-- `data/raw/` — unchanged UCI download and extracted source CSV
-- `data/processed/` — derived data, created only after validation
-- `notebooks/` — exploration and analysis notebooks
-- `src/` — reusable project code, introduced as needed
-- `reports/` — project findings and model documentation
+Run the analysis once to create `models/` and generated `reports/` outputs. The report includes data checks, EDA, grouped train/validation/test evaluation, threshold selection, calibration, age-group performance, limitations, and reproducibility notes.
 
-## Dataset
+- [Analysis report](reports/analysis_report.md)
+- [Data source and attribution](DATA_SOURCE.md)
+- [Data dictionary](documentation/data_dictionary.md)
+- [Model card](reports/model_card.md)
+- Figures and result tables: `reports/figures/` and `reports/tables/`
 
-UCI Iranian Churn, dataset ID 563. UCI reports 3,150 customer records. Predictors other than churn summarize the first nine months; churn status is measured at the end of month 12, with months 10–12 designated as a planning gap. See [DATA_SOURCE.md](DATA_SOURCE.md) for attribution, license, download details, and checksum.
+The fitted model bundle is excluded by Git and should be rebuilt locally after cloning. The generated report, tables, and figures are retained under `reports/` so reviewers can inspect the current run. The raw source CSV and archive are included unchanged for reproducibility under the dataset's CC BY 4.0 license.
 
-## Initial setup
+## Data and methodology
 
-Python 3.14 is the local project interpreter. From the project root in PowerShell:
+UCI reports 3,150 records, no missing values, predictors aggregated over months 1–9, a months 10–12 planning gap, and a churn label at month 12. The modeling code checks these claims against the downloaded file. It preserves exact duplicate rows because there is no customer ID to determine whether they are repeated customers or distinct customers with identical attributes. Identical predictor profiles are grouped so they do not cross data partitions.
+
+The pipeline compares a prior-only dummy baseline, logistic regression, random forest, histogram gradient boosting, and XGBoost. It uses group-stratified cross-validation on training data, tunes the random forest on training folds, selects a model using validation PR-AUC, selects a demonstration threshold using validation F1, and evaluates the frozen choice once on the grouped test set. A sensitivity feature set excludes `Status` and `Customer Value`.
+
+See [reports/analysis_report.md](reports/analysis_report.md) for the run-specific findings and methodological limits.
+
+## Setup on Windows PowerShell
+
+Python 3.14.7 was used for the local environment. From the project root:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-jupyter lab
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
 ```
 
-Use your installed Python 3.14 interpreter when creating the environment. Do not use the Python 3.15 launcher default for this project yet.
+Activating the environment is optional. Calling its Python directly avoids PowerShell execution-policy issues.
 
-## Current scope
+## Run the complete analysis and application
 
-The current deliverable is the reproducible project foundation and original dataset copy. No churn model, causal claim, or verified revenue estimate has been produced yet.
+```powershell
+.\.venv\Scripts\python.exe scripts\run_analysis.py
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+The first command validates the source data, creates EDA tables and figures, trains and compares models, writes held-out risk and evaluation outputs, calculates SHAP values, and saves the final model under `models/`. The second starts the local interactive demo. Do not use the anonymous sample rows as customer-contact records.
+
+To run automated checks:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+The executed EDA and model evaluation notebooks are `notebooks/02_exploratory_analysis.ipynb` and `notebooks/03_model_evaluation.ipynb`. The original guided data-understanding worksheet remains in `notebooks/01_data_understanding.ipynb`; open it in VS Code and select `.venv\Scripts\python.exe` as its kernel.
+
+## Repository layout
+
+```text
+data/raw/                Preserved UCI ZIP and original CSV
+notebooks/               Data understanding, EDA, and model evaluation
+src/customer_churn/      Data checks, EDA, modeling, reporting
+scripts/run_analysis.py  Rebuilds analysis outputs from the raw CSV
+reports/                 Generated report, figures, and result tables
+models/                  Locally generated model and metadata (ignored by Git)
+app.py                   Local Streamlit demonstration
+tests/                   Automated data and split integrity checks
+```
+
+## Responsible use and limitations
+
+- One anonymized dataset from one provider and one period; transport to other telecom markets is unknown.
+- UCI documents the feature window, but the underlying collection and variable-construction process cannot be independently audited here.
+- No customer ID means duplicate rows cannot be adjudicated and individuals cannot be contacted.
+- `Status` and `Customer Value` have limited definitions; the report compares a model excluding both as a sensitivity check.
+- Customer Value is not verified revenue, profit, or currency. No campaign costs, response data, or causal intervention effects are supplied.
+- Age-group comparisons are descriptive and are not a complete fairness audit.
+- Model explanations describe associations used by the fitted model; they do not identify causes.
+- The validation-selected threshold is a technical comparison point. A real deployment threshold requires business costs, capacity, consent, and prospective testing.
+
+## License
+
+The source-code license has not yet been selected. Dataset attribution and its separate CC BY 4.0 terms are in [DATA_SOURCE.md](DATA_SOURCE.md).

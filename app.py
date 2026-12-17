@@ -1,0 +1,89 @@
+from pathlib import Path
+import json
+import sys
+
+import joblib
+import pandas as pd
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+from customer_churn.data import load_data
+
+MODEL_PATH = ROOT / "models" / "final_model.joblib"
+META_PATH = ROOT / "models" / "model_metadata.json"
+REPORTS = ROOT / "reports"
+
+st.set_page_config(page_title="Customer Churn Risk Analytics", page_icon="📊", layout="wide")
+st.title("Customer Churn Prediction & Risk Analytics")
+st.caption("UCI Iranian Churn · exploratory portfolio analysis")
+st.warning("Predictions are estimates from one anonymized historical dataset. They do not establish causes, identify real customers, verify revenue, or prove that a retention action will work.")
+
+if not MODEL_PATH.exists() or not META_PATH.exists():
+    st.error("Model outputs are missing. From the project root, run: .venv\\Scripts\\python.exe scripts\\run_analysis.py")
+    st.stop()
+
+model = joblib.load(MODEL_PATH)
+metadata = json.loads(META_PATH.read_text(encoding="utf-8"))
+comparison = pd.read_csv(REPORTS / "tables" / "model_comparison.csv")
+test_metrics = pd.read_csv(REPORTS / "tables" / "final_test_metrics.csv")
+risk = pd.read_csv(REPORTS / "tables" / "heldout_customer_risk.csv")
+df = load_data(ROOT / "data" / "raw" / "Customer Churn.csv")
+features = metadata["features"]
+selected = test_metrics.iloc[0]
+
+overview, performance, risk_page, explain = st.tabs(["Overview", "Model performance", "Customer risk demo", "Drivers & limits"])
+with overview:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Records", f"{len(df):,}")
+    c2.metric("Recorded churn", f"{df.churn.mean():.1%}")
+    c3.metric("Held-out PR-AUC", f"{selected.pr_auc:.3f}")
+    c4.metric("Held-out recall", f"{selected.recall:.1%}")
+    st.subheader("Churn prevalence")
+    st.image(str(REPORTS / "figures" / "churn_prevalence.png"), use_container_width=True)
+    st.markdown("The publisher describes predictors as first-nine-month aggregates and the churn label at month 12, with a three-month planning gap. This file has no dates or customer ID, so it cannot support a genuine time-based backtest or operational outreach list.")
+
+with performance:
+    st.subheader("Validation model comparison")
+    st.dataframe(comparison[["feature_set", "model", "cv_pr_auc_mean", "validation_pr_auc", "validation_roc_auc"]], use_container_width=True, hide_index=True)
+    col1, col2 = st.columns(2)
+    with col1: st.image(str(REPORTS / "figures" / "roc_curve.png"), caption="Held-out ROC curve", use_container_width=True)
+    with col2: st.image(str(REPORTS / "figures" / "precision_recall_curve.png"), caption="Held-out precision–recall curve", use_container_width=True)
+    st.image(str(REPORTS / "figures" / "calibration_curve.png"), caption="Held-out calibration check; see Brier score in report", width=500)
+    st.dataframe(test_metrics, use_container_width=True, hide_index=True)
+    st.caption(f"Final model: {metadata['model']} · {metadata['feature_set']} · validation-selected threshold {metadata['decision_threshold_validation_f1']:.2f}. The threshold is not a business optimum.")
+
+with risk_page:
+    st.subheader("Illustrative sample assessment")
+    st.caption("Rows are anonymous examples from the held-out partition, not identified customers or a live retention queue.")
+    row_number = st.selectbox("Choose anonymous held-out example", risk.record_number.astype(int).tolist())
+    row = risk.loc[risk.record_number == row_number].iloc[0]
+    values = row[features].to_frame().T
+    probability = float(model.predict_proba(values)[0, 1])
+    left, right = st.columns([1, 2])
+    with left:
+        st.metric("Estimated churn probability", f"{probability:.1%}")
+        st.write("Illustrative band:", "Very high" if probability >= .8 else "High" if probability >= .6 else "Moderate" if probability >= .3 else "Low")
+    with right:
+        st.dataframe(values.T.rename(columns={values.index[0]: "Value"}), use_container_width=True)
+    st.subheader("Hypothetical retention scenario")
+    a, b = st.columns(2)
+    with a: intervention_effect = st.slider("Assumed reduction in churn among contacted customers", 0, 100, 20, format="%d%%") / 100
+    with b: contact_cost = st.number_input("Assumed cost per contact (illustrative units)", min_value=0.0, value=5.0, step=1.0)
+    n_contact = st.slider("Number of highest-risk held-out examples to contact", 1, min(100, len(risk)), min(25, len(risk)))
+    selected_rows = risk.sort_values("predicted_churn_probability", ascending=False).head(n_contact)
+    proxy_exposure = float((selected_rows.predicted_churn_probability * selected_rows.customer_value).sum())
+    expected_proxy_retained = proxy_exposure * intervention_effect
+    st.metric("Expected retained customer-value proxy under assumptions", f"{expected_proxy_retained:,.1f}")
+    st.caption(f"Scenario contact cost total: {n_contact * contact_cost:,.1f}. Customer Value has no documented currency/revenue definition, and the assumed treatment effect is hypothetical. Do not interpret this as ROI or realized revenue.")
+
+with explain:
+    st.subheader("Global validation-set permutation importance")
+    st.image(str(REPORTS / "figures" / "feature_importance.png"), use_container_width=True)
+    shap_path = REPORTS / "figures" / "shap_summary.png"
+    if shap_path.exists(): st.image(str(shap_path), caption="SHAP summary on a sample of held-out records", use_container_width=True)
+    age_path = REPORTS / "tables" / "age_group_performance.csv"
+    st.subheader("Descriptive age-group performance")
+    st.dataframe(pd.read_csv(age_path), use_container_width=True, hide_index=True)
+    st.markdown("Age group is coarse and subgroup sizes vary. This is not a fairness certification. Correlated fields can distribute or mask feature importance. Predictive feature explanations do not prove causality.")
+    st.markdown("Full methodology, data-quality findings, limitations and reproducibility instructions: `reports/analysis_report.md`.")

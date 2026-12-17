@@ -1,0 +1,33 @@
+{
+  "rows": 3150,
+  "columns": 14,
+  "missing_cells": 0,
+  "exact_duplicate_rows_beyond_first": 300,
+  "unique_predictor_profiles": 2836,
+  "profiles_with_conflicting_churn_labels": 14,
+  "churn_rate": 0.15714285714285714,
+  "class_counts": {
+    "0": 2655,
+    "1": 495
+  },
+  "charge_amount_values": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "age_group_values": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ]
+}

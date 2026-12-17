@@ -12,14 +12,17 @@
 
 UCI describes 3,150 rows, each representing a customer. Features other than `Churn` aggregate data from the first nine months. The churn label records customer status at the end of month 12; months 10–12 are described as a designated planning gap. UCI reports no missing values, which this project will independently verify.
 
+The current local copy was checked against those structural claims: it has 3,150 rows, 14 columns (13 predictors plus the target), and no missing cells. It contains 300 exact duplicate rows beyond the first. Because there is no customer identifier, we cannot determine whether these are duplicated records or different customers with identical field values, so we retain them and group identical predictor profiles within one data split. Fourteen predictor profiles have conflicting churn labels. `Charge Amount` includes value 10 although UCI's variable note describes a range through 9; those observations are flagged and retained without recoding.
+
 ## Local source files
 
 - Original UCI archive: `data/raw/iranian-churn-dataset.zip`
 - Extracted source file: `data/raw/Customer Churn.csv`
 - Archive size: 41,943 bytes
 - SHA-256: `696C3A1812267980751F30D19193A1B430AC4AD76172BB089E664C96813EAD66`
+- Extracted CSV SHA-256: `90D5FB6BD1630CD4DE4B4D28FCF8B4CB92A8F6AB7484605B0799D47386F7DBE1`
 
-The archive is preserved as downloaded. The extracted CSV is included to make inspection straightforward. The dataset license permits sharing and adaptation with appropriate attribution; cite the UCI dataset and retain this notice.
+The archive is preserved as downloaded. The extracted CSV is included to make inspection straightforward. The hashes are for these local files; use them to verify a fresh copy before treating it as identical. The dataset license permits sharing and adaptation with appropriate attribution; cite the UCI dataset and retain this notice.
 
 ## Attribution
 
@@ -27,4 +30,4 @@ Iranian Churn [Dataset]. (2020). UCI Machine Learning Repository. <https://doi.o
 
 ## Interpretation notes
 
-`Customer Value` is identified by UCI as a calculated customer-value field; it is not documented as audited revenue. `Status` and `Customer Value` require definition and timing review before modeling. The available data is one customer-level table, not dated snapshots, so it does not support a multi-period temporal backtest by itself.
+`Customer Value` is identified by UCI as a calculated customer-value field; it is not documented as audited revenue. `Status` and `Customer Value` have brief definitions; the modeling report therefore includes a sensitivity comparison that excludes both. UCI attributes the predictor window to months 1–9, but the underlying collection cannot be independently audited here. The available data is one customer-level table, not dated snapshots, so it does not support a multi-period temporal backtest by itself.
