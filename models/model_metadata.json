@@ -1,6 +1,6 @@
 {
   "model": "Gradient boosting",
-  "feature_set": "all documented predictors",
+  "feature_set": "excluding Status and Customer Value",
   "features": [
     "call_failure",
     "complains",
@@ -12,11 +12,9 @@
     "distinct_called_numbers",
     "age_group",
     "tariff_plan",
-    "status",
-    "age",
-    "customer_value"
+    "age"
   ],
-  "decision_threshold_validation_f1": 0.41999999999999993,
+  "decision_threshold_validation_f1": 0.39713181418536414,
   "random_state": 2026,
   "split_sizes": {
     "train": 1893,
@@ -24,34 +22,35 @@
     "test": 628
   },
   "test_metrics_at_selected_threshold": {
-    "roc_auc": 0.9869849826723142,
-    "pr_auc": 0.9525116703444502,
-    "accuracy": 0.964968152866242,
-    "precision": 0.9130434782608695,
+    "roc_auc": 0.9882171736619176,
+    "pr_auc": 0.9479658325207286,
+    "accuracy": 0.9522292993630573,
+    "precision": 0.8269230769230769,
+    "recall": 0.8775510204081632,
+    "specificity": 0.9660377358490566,
+    "f1": 0.8514851485148515,
+    "brier": 0.03134121297676056,
+    "tn": 512,
+    "fp": 18,
+    "fn": 12,
+    "tp": 86
+  },
+  "test_metrics_at_0_5": {
+    "roc_auc": 0.9882171736619176,
+    "pr_auc": 0.9479658325207286,
+    "accuracy": 0.9585987261146497,
+    "precision": 0.875,
     "recall": 0.8571428571428571,
-    "specificity": 0.9849056603773585,
-    "f1": 0.8842105263157894,
-    "brier": 0.027206611366710824,
-    "tn": 522,
-    "fp": 8,
+    "specificity": 0.9773584905660377,
+    "f1": 0.865979381443299,
+    "brier": 0.03134121297676056,
+    "tn": 518,
+    "fp": 12,
     "fn": 14,
     "tp": 84
   },
-  "test_metrics_at_0_5": {
-    "roc_auc": 0.9869849826723142,
-    "pr_auc": 0.9525116703444502,
-    "accuracy": 0.9617834394904459,
-    "precision": 0.9111111111111111,
-    "recall": 0.8367346938775511,
-    "specificity": 0.9849056603773585,
-    "f1": 0.8723404255319149,
-    "brier": 0.027206611366710824,
-    "tn": 522,
-    "fp": 8,
-    "fn": 16,
-    "tp": 82
-  },
   "validation_selection_rule": "highest validation PR-AUC among non-dummy models; ties broken by table order",
-  "threshold_rule": "validation-set F1 maximum; operational threshold requires business costs",
+  "primary_feature_policy": "exclude Status and Customer Value due their brief definitions; retain all-feature performance as a sensitivity comparison",
+  "threshold_rule": "exact validation-set F1 maximum across observed-score thresholds; highest threshold wins ties",
   "split_rule": "stratified group splits on identical predictor profiles"
 }

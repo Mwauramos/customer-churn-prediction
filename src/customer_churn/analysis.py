@@ -23,9 +23,12 @@ def fairness_table(df: pd.DataFrame, model_result: dict) -> pd.DataFrame:
         if len(sub) < 10:
             continue
         churn_rate = float(sub[TARGET].mean())
-        rows.append({"age_group": int(group), "n": len(sub), "recorded_churn_rate": churn_rate,
-            "recall": float(recall_score(sub[TARGET], sub.predicted, zero_division=0)),
-            "precision": float(precision_score(sub[TARGET], sub.predicted, zero_division=0)),
+        churn_cases = int(sub[TARGET].sum())
+        predicted_positive = int(sub["predicted"].sum())
+        rows.append({"age_group": int(group), "n": len(sub), "churn_cases": churn_cases,
+            "predicted_positive_cases": predicted_positive, "recorded_churn_rate": churn_rate,
+            "recall": float(recall_score(sub[TARGET], sub.predicted)) if churn_cases else np.nan,
+            "precision": float(precision_score(sub[TARGET], sub.predicted)) if predicted_positive else np.nan,
             "mean_predicted_risk": float(sub.probability.mean()), "threshold": threshold})
     return pd.DataFrame(rows)
 
@@ -33,6 +36,7 @@ def fairness_table(df: pd.DataFrame, model_result: dict) -> pd.DataFrame:
 def write_report(df: pd.DataFrame, out: Path, quality: dict, associations: pd.DataFrame,
                  result: dict, fairness: pd.DataFrame, shap_status: str) -> None:
     cmp = result["comparison"]
+    feature_set_comparison = result["feature_set_comparison"]
     test_m = result["metadata"]["test_metrics_at_selected_threshold"]
     threshold = result["threshold"]
     top = result["importance"].head(8)
@@ -51,18 +55,29 @@ def write_report(df: pd.DataFrame, out: Path, quality: dict, associations: pd.Da
         "illustrative_contact_cost_total": len(top25) * scenario_contact_cost}])
     scenario.to_csv(out / "tables" / "illustrative_retention_scenario.csv", index=False)
     shap_figure = "![SHAP summary for the selected model](figures/shap_summary.png)" if (out / "figures" / "shap_summary.png").exists() else ""
-    age_md = fairness.to_markdown(index=False, floatfmt=".3f") if len(fairness) else "No age groups had sufficient held-out records."
+    age_report = fairness.copy()
+    for column in ("recall", "precision"):
+        age_report[column] = age_report[column].map(
+            lambda value: f"{value:.3f}" if pd.notna(value) else "Not estimable"
+        )
+    age_md = age_report.to_markdown(index=False, floatfmt=".3f") if len(age_report) else "No age groups had sufficient held-out records."
     assoc_md = associations[["feature", "test", "effect", "effect_label", "p_adjusted_holm", "details"]].head(12).to_markdown(index=False, floatfmt=".3g")
-    cmp_md = cmp[["feature_set", "model", "cv_pr_auc_mean", "validation_pr_auc", "validation_roc_auc"]].to_markdown(index=False, floatfmt=".3f")
+    cmp_md = cmp[["feature_set", "model", "cv_pr_auc_mean", "cv_pr_auc_sd", "cv_method",
+                  "validation_pr_auc", "validation_roc_auc"]].to_markdown(index=False, floatfmt=".3f")
+    feature_set_cmp_md = feature_set_comparison[[
+        "feature_set", "validation_selected_model", "validation_pr_auc",
+        "test_pr_auc", "test_roc_auc", "test_precision", "test_recall",
+        "decision_threshold_validation_f1",
+    ]].to_markdown(index=False, floatfmt=".3f")
     top_md = top[["feature", "importance_mean", "importance_sd"]].to_markdown(index=False, floatfmt=".4f")
     rate = df[TARGET].mean()
     markdown = f'''# Customer churn analysis report
 
 ## Executive summary
 
-The UCI Iranian Churn file contains **{quality['rows']:,} customer records** and **{quality['columns']} fields**. Recorded churn prevalence is **{rate:.1%}** ({quality['class_counts'].get('1', 0):,} churn labels). The published outcome framing describes predictors aggregated over months 1–9, a months 10–12 planning gap, and a churn label at month 12. It is a single customer-level dataset, so it does not support a true multi-period backtest.
+The UCI Iranian Churn file contains **{quality['rows']:,} customer records** and **{quality['columns']} fields**. Recorded churn prevalence is **{rate:.1%}** ({quality['class_counts'].get('1', 0):,} churn labels). UCI describes predictors as months 1–9 aggregates, a months 10–12 planning gap, and churn labels at month 12. Because `Status` and `Customer Value` have only brief definitions, the primary model excludes them; the all-predictor candidate is evaluated separately. This is a single customer-level dataset, so it does not support a true multi-period backtest.
 
-The analysis selected **{result['metadata']['model']}** using validation PR-AUC from the **{result['metadata']['feature_set']}** feature set. On the untouched grouped test partition, PR-AUC was **{test_m['pr_auc']:.3f}**, ROC-AUC **{test_m['roc_auc']:.3f}**, recall **{test_m['recall']:.3f}**, precision **{test_m['precision']:.3f}**, and Brier score **{test_m['brier']:.3f}**, at a threshold of **{threshold:.2f}** selected on validation to maximize F1. This threshold is a comparison device, not a business optimum; campaign costs and intervention effects are unavailable.
+The primary model is **{result['metadata']['model']}**, selected by validation PR-AUC within the conservative feature set **{result['metadata']['feature_set']}**. On the untouched grouped test partition, it achieved PR-AUC **{test_m['pr_auc']:.3f}**, ROC-AUC **{test_m['roc_auc']:.3f}**, recall **{test_m['recall']:.3f}**, precision **{test_m['precision']:.3f}**, and Brier score **{test_m['brier']:.3f}**, at a threshold of **{threshold:.3f}** selected on validation to maximize F1. The all-predictor candidate is reported as a sensitivity comparison. This threshold is a comparison device, not a business optimum; campaign costs and intervention effects are unavailable.
 
 These are associations and predictive estimates, not causal effects. `Customer Value` is a calculated value measure with no audited currency or revenue definition in the dataset documentation; value scenarios must be treated as illustrative exposure proxies.
 
@@ -93,11 +108,19 @@ Multiple-comparison-adjusted EDA output is in `tables/churn_associations.csv`. F
 
 ## Modeling and evaluation
 
-Splits were approximately 60/20/20 and stratified by target while grouped by identical predictor profiles. All preprocessing is part of the training pipeline. Four-fold stratified group cross-validation is run on the training split. The Random Forest is tuned with a compact average-precision search on those training folds. Validation PR-AUC selects the model and validation F1 selects the operating threshold. The test set is used once for final reporting.
+Splits are approximately 60/20/20 and stratified by target while grouped by identical predictor profiles. All preprocessing is fit inside training pipelines. Fixed-hyperparameter candidates use four-fold stratified group cross-validation on the training split. Random Forest hyperparameter tuning uses nested cross-validation (four outer folds and three inner folds) for its reported training CV estimate; the final Random Forest candidate is tuned separately on the complete training split. Validation PR-AUC selects each feature-set candidate, and validation F1 selects its demonstration threshold. The held-out test partition is reported for both feature-set candidates and does not choose the primary feature policy.
+
+The primary feature policy excludes `Status` and `Customer Value` because their field-level definitions are brief and `Customer Value` is not documented as verified revenue. UCI states that non-target attributes aggregate the first nine months, but that broad timing statement does not validate the detailed construction of either field. The all-predictor model remains visible as a sensitivity comparison.
 
 ### Model comparison
 
 {cmp_md}
+
+### Primary and all-predictor comparison
+
+Each row is the top validation-PR-AUC model within that feature set. Both thresholds are selected on validation data; test results are reported for sensitivity, not used to choose the primary feature policy.
+
+{feature_set_cmp_md}
 
 ### Final held-out performance
 
@@ -137,7 +160,7 @@ Permutation importance and SHAP values explain this fitted model's predictions o
 
 ## Age-group performance check
 
-Age group is a coarse demographic attribute. This descriptive check shows held-out recall and precision by age group, with small cells flagged by counts. It is not a fairness certification; subgroup sample size, proxy variables, and the absence of protected-class context limit interpretation.
+Age group is a coarse demographic attribute. This descriptive check shows held-out recall and precision by age group, with class counts shown. Recall is not estimable for groups with no churn cases; precision is not estimable for groups with no predicted churn cases. Zero-event and small groups do not support fairness conclusions. This is not a fairness certification; subgroup sample size, proxy variables, and the absence of protected-class context limit interpretation.
 
 {age_md}
 
@@ -202,6 +225,23 @@ def run_all(root: str | Path) -> dict:
         masker = shap.maskers.Independent(background.to_numpy())
         explainer = shap.Explainer(predict_probability, masker, algorithm="permutation", feature_names=features)
         values = explainer(test_frame.to_numpy(), max_evals=2 * len(features) + 1)
+        predictions = predict_probability(test_frame.to_numpy())
+        shap_values = np.asarray(values.values)
+        base_values = np.asarray(values.base_values)
+        if shap_values.ndim == 3:
+            shap_values = shap_values[:, :, -1]
+            if base_values.ndim == 2:
+                base_values = base_values[:, -1]
+        base_values = np.broadcast_to(base_values.reshape(-1) if base_values.ndim else base_values,
+                                      predictions.shape)
+        additivity_error = np.abs(base_values + shap_values.sum(axis=1) - predictions)
+        max_additivity_error = float(additivity_error.max())
+        if not np.allclose(base_values + shap_values.sum(axis=1), predictions, atol=1e-5, rtol=1e-4):
+            raise ValueError(f"SHAP local-additivity check failed (max absolute error {max_additivity_error:.3g})")
+        shap_status = (
+            "SHAP summary and values were generated using a permutation explainer on raw feature inputs. "
+            f"Local additivity was checked; maximum absolute residual was {max_additivity_error:.2e}."
+        )
         shap.plots.beeswarm(values, max_display=min(12, len(features)), show=False)
         plt.gcf().tight_layout(); plt.gcf().savefig(reports / "figures" / "shap_summary.png", dpi=180, bbox_inches="tight"); plt.close()
         vals = np.asarray(values.values)

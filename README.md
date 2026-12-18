@@ -10,15 +10,24 @@ This repository contains a reproducible analysis pipeline, model comparison, eva
 
 ## Held-out model results
 
-The selected histogram gradient-boosting model achieved **0.953 PR-AUC**, **0.987 ROC-AUC**, **0.857 recall**, and **0.913 precision** on a grouped test partition of 628 records. The demonstration threshold (0.42) was selected on validation data to maximize F1. These results describe this dataset and split; they are not evidence of performance on current customers or other telecom providers.
+The primary histogram gradient-boosting model excludes `Status` and `Customer Value`, whose field definitions are brief. On a grouped test partition of 628 records it achieved **0.948 PR-AUC**, **0.988 ROC-AUC**, **0.878 recall**, and **0.827 precision** at the validation-selected F1 threshold of 0.397. The all-predictor candidate is reported as a sensitivity comparison, not used to choose the primary feature policy.
 
 | Test metric | Result |
 |---|---:|
-| PR-AUC | 0.953 |
-| ROC-AUC | 0.987 |
-| Recall | 0.857 |
-| Precision | 0.913 |
-| Brier score | 0.027 |
+| PR-AUC | 0.948 |
+| ROC-AUC | 0.988 |
+| Recall | 0.878 |
+| Precision | 0.827 |
+| Brier score | 0.031 |
+
+### Feature-set sensitivity
+
+Each row is the strongest candidate by validation PR-AUC within that feature set. Thresholds are selected on validation data; test results are shown for comparison and do not select the primary feature policy.
+
+| Candidate | Validation PR-AUC | Held-out PR-AUC | Held-out ROC-AUC | Threshold |
+|---|---:|---:|---:|---:|
+| Primary: excluding `Status` and `Customer Value` | 0.936 | 0.948 | 0.988 | 0.397 |
+| All documented predictors | 0.949 | 0.953 | 0.987 | 0.429 |
 
 ### Model evaluation
 
@@ -50,7 +59,7 @@ The fitted model bundle and metadata are included so the Streamlit demo can star
 
 UCI reports 3,150 records, no missing values, predictors aggregated over months 1–9, a months 10–12 planning gap, and a churn label at month 12. The pipeline checks the structural claims against the downloaded file. All exact duplicate rows are retained because the dataset has no customer identifier to distinguish repeated records from different customers with identical attributes. Identical predictor profiles are grouped so they do not cross data partitions.
 
-The pipeline compares a prior-only dummy baseline, logistic regression, random forest, histogram gradient boosting, and XGBoost. It uses group-stratified cross-validation on training data, tunes the random forest on training folds, selects a model using validation PR-AUC, selects a demonstration threshold using validation F1, and evaluates the frozen choice once on the grouped test set. A sensitivity feature set excludes `Status` and `Customer Value`.
+The pipeline compares a prior-only dummy baseline, logistic regression, random forest, histogram gradient boosting, and XGBoost. It uses group-stratified cross-validation on training data; Random Forest tuning performance is reported with nested four-fold outer and three-fold inner CV. Validation PR-AUC selects each feature-set candidate, and validation F1 selects its demonstration threshold. The held-out test set reports both candidates without selecting the primary feature policy. The primary model excludes `Status` and `Customer Value`; the all-predictor candidate remains a sensitivity comparison because these fields have limited definitions.
 
 See [reports/analysis_report.md](reports/analysis_report.md) for the run-specific findings and methodological limits.
 

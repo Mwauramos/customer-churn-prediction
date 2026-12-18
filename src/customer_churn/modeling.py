@@ -7,6 +7,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.calibration import calibration_curve
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
@@ -14,7 +15,7 @@ from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (accuracy_score, average_precision_score, brier_score_loss,
                              confusion_matrix, f1_score, precision_score, recall_score,
-                             roc_auc_score)
+                             roc_auc_score, precision_recall_curve)
 from sklearn.model_selection import RandomizedSearchCV, StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -22,6 +23,8 @@ from sklearn.preprocessing import StandardScaler
 from .data import TARGET, feature_groups
 
 RANDOM_STATE = 2026
+PRIMARY_FEATURE_SET = "excluding Status and Customer Value"
+FULL_FEATURE_SET = "all documented predictors"
 EXCLUDED_SENSITIVITY = ["status", "customer_value"]
 
 
@@ -39,6 +42,10 @@ def grouped_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Data
 
 
 def make_pipeline(features: list[str], estimator) -> Pipeline:
+    if TARGET in features:
+        raise ValueError(f"Target column {TARGET!r} cannot be used as a predictor")
+    if len(features) != len(set(features)):
+        raise ValueError("Predictor list contains duplicate columns")
     pre = ColumnTransformer([("scale", StandardScaler(), features)], remainder="drop")
     return Pipeline([("preprocess", pre), ("model", estimator)])
 
@@ -60,9 +67,76 @@ def _metrics(y_true, prob, threshold=0.5) -> dict:
 
 
 def _best_f1_threshold(y, p) -> float:
-    thresholds = np.linspace(0.05, 0.95, 181)
-    scores = [f1_score(y, p >= t, zero_division=0) for t in thresholds]
-    return float(thresholds[int(np.argmax(scores))])
+    precision, recall, thresholds = precision_recall_curve(y, p)
+    if thresholds.size == 0:
+        raise ValueError("Cannot select a threshold without probability values")
+    numerator = 2 * precision[:-1] * recall[:-1]
+    denominator = precision[:-1] + recall[:-1]
+    scores = np.divide(numerator, denominator, out=np.zeros_like(numerator), where=denominator > 0)
+    best_score = scores.max()
+    # Choose the highest tied threshold to avoid unnecessary positive predictions.
+    best = thresholds[np.isclose(scores, best_score, rtol=0, atol=1e-12)]
+    return float(best.max())
+
+
+def _rf_search(features: list[str], cv, random_state: int, n_iter: int = 4) -> RandomizedSearchCV:
+    return RandomizedSearchCV(
+        make_pipeline(features, _models()["Random forest"]),
+        param_distributions={
+            "model__n_estimators": [250, 350, 500],
+            "model__max_depth": [None, 8, 14],
+            "model__min_samples_leaf": [2, 4, 8],
+            "model__max_features": ["sqrt", 0.8],
+        },
+        n_iter=n_iter,
+        scoring="average_precision",
+        cv=cv,
+        random_state=random_state,
+        n_jobs=1,
+        refit=True,
+    )
+
+
+def _best_candidate_for_feature_set(comparison: pd.DataFrame, feature_set: str) -> pd.Series:
+    candidates = comparison[
+        (comparison["feature_set"] == feature_set) & (comparison["model"] != "Dummy prior")
+    ]
+    if candidates.empty:
+        raise ValueError(f"No non-baseline model results for feature set {feature_set!r}")
+    return candidates.sort_values("validation_pr_auc", ascending=False).iloc[0]
+
+
+def _cross_validated_pr_auc(
+    train: pd.DataFrame,
+    features: list[str],
+    estimator,
+    model_name: str,
+    groups: pd.Series,
+) -> tuple[list[float], str]:
+    """Estimate training performance, nesting RF tuning inside its outer folds."""
+    outer_cv = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=RANDOM_STATE + 2)
+    scores = []
+    if model_name == "Random forest":
+        for fold, (tr, va) in enumerate(outer_cv.split(train[features], train[TARGET], groups)):
+            inner_cv = StratifiedGroupKFold(
+                n_splits=3, shuffle=True, random_state=RANDOM_STATE + 20 + fold
+            )
+            search = _rf_search(features, inner_cv, random_state=RANDOM_STATE + 30 + fold)
+            search.fit(
+                train.iloc[tr][features],
+                train.iloc[tr][TARGET],
+                groups=groups.iloc[tr],
+            )
+            probabilities = search.predict_proba(train.iloc[va][features])[:, 1]
+            scores.append(average_precision_score(train.iloc[va][TARGET], probabilities))
+        return scores, "Nested 4-fold outer / 3-fold inner stratified group CV"
+
+    for tr, va in outer_cv.split(train[features], train[TARGET], groups):
+        fold_model = make_pipeline(features, clone(estimator))
+        fold_model.fit(train.iloc[tr][features], train.iloc[tr][TARGET])
+        probabilities = fold_model.predict_proba(train.iloc[va][features])[:, 1]
+        scores.append(average_precision_score(train.iloc[va][TARGET], probabilities))
+    return scores, "4-fold stratified group CV (fixed hyperparameters)"
 
 
 def _models():
@@ -89,55 +163,67 @@ def fit_evaluate(df: pd.DataFrame, out_dir: str | Path) -> dict:
     for path in (models_dir, tables_dir, figures_dir): path.mkdir(parents=True, exist_ok=True)
     train, valid, test = grouped_split(df)
     full_features = [c for c in df.columns if c != TARGET]
-    feature_sets = {"all documented predictors": full_features,
-                    "excluding Status and Customer Value": [c for c in full_features if c not in EXCLUDED_SENSITIVITY]}
+    feature_sets = {
+        PRIMARY_FEATURE_SET: [c for c in full_features if c not in EXCLUDED_SENSITIVITY],
+        FULL_FEATURE_SET: full_features,
+    }
     rows, fitted = [], {}
-    cv = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=RANDOM_STATE + 2)
     for feature_label, features in feature_sets.items():
         for model_name, estimator in _models().items():
             pipe = make_pipeline(features, estimator)
             groups = feature_groups(train)
             search_best = None
+            cv_scores, cv_method = _cross_validated_pr_auc(
+                train, features, estimator, model_name, groups
+            )
             if model_name == "Random forest":
-                search = RandomizedSearchCV(
-                    pipe,
-                    param_distributions={
-                        "model__n_estimators": [250, 350, 500],
-                        "model__max_depth": [None, 8, 14],
-                        "model__min_samples_leaf": [2, 4, 8],
-                        "model__max_features": ["sqrt", 0.8],
-                    },
-                    n_iter=8, scoring="average_precision", cv=cv,
-                    random_state=RANDOM_STATE, n_jobs=1, refit=True,
+                final_cv = StratifiedGroupKFold(
+                    n_splits=4, shuffle=True, random_state=RANDOM_STATE + 3
                 )
+                search = _rf_search(features, final_cv, random_state=RANDOM_STATE)
                 search.fit(train[features], train[TARGET], groups=groups)
                 pipe = search.best_estimator_
-                estimator = pipe.named_steps["model"]
                 search_best = {k: (v.item() if hasattr(v, "item") else v)
                                for k, v in search.best_params_.items()}
-            cv_scores = []
-            for tr, va in cv.split(train[features], train[TARGET], groups):
-                fold_model = make_pipeline(features, estimator.__class__(**estimator.get_params()))
-                fold_model.fit(train.iloc[tr][features], train.iloc[tr][TARGET])
-                p = fold_model.predict_proba(train.iloc[va][features])[:, 1]
-                cv_scores.append(average_precision_score(train.iloc[va][TARGET], p))
-            pipe.fit(train[features], train[TARGET])
+            else:
+                pipe.fit(train[features], train[TARGET])
             val_prob = pipe.predict_proba(valid[features])[:, 1]
             val = _metrics(valid[TARGET], val_prob, 0.5)
             rows.append({"feature_set": feature_label, "model": model_name,
                          "cv_pr_auc_mean": float(np.mean(cv_scores)),
                          "cv_pr_auc_sd": float(np.std(cv_scores, ddof=1)),
+                         "cv_method": cv_method,
                          "tuned_parameters": json.dumps(search_best) if search_best else "",
                          **{f"validation_{k}": v for k, v in val.items()}})
             fitted[(feature_label, model_name)] = (pipe, features, val_prob)
 
     comparison = pd.DataFrame(rows).sort_values("validation_pr_auc", ascending=False)
     comparison.to_csv(tables_dir / "model_comparison.csv", index=False)
-    selectable = comparison[comparison["model"] != "Dummy prior"]
-    winner = selectable.iloc[0]
+    feature_set_results = []
+    for feature_label in (PRIMARY_FEATURE_SET, FULL_FEATURE_SET):
+        candidate = _best_candidate_for_feature_set(comparison, feature_label)
+        candidate_model, candidate_features, candidate_validation_probability = fitted[
+            (feature_label, candidate["model"])
+        ]
+        candidate_threshold = _best_f1_threshold(
+            valid[TARGET].to_numpy(), candidate_validation_probability
+        )
+        candidate_test_probability = candidate_model.predict_proba(test[candidate_features])[:, 1]
+        candidate_test_metrics = _metrics(test[TARGET], candidate_test_probability, candidate_threshold)
+        feature_set_results.append({
+            "feature_set": feature_label,
+            "validation_selected_model": candidate["model"],
+            "validation_pr_auc": float(candidate["validation_pr_auc"]),
+            "decision_threshold_validation_f1": candidate_threshold,
+            **{f"test_{name}": value for name, value in candidate_test_metrics.items()},
+        })
+    feature_set_comparison = pd.DataFrame(feature_set_results)
+    feature_set_comparison.to_csv(tables_dir / "feature_set_test_comparison.csv", index=False)
+
+    winner = _best_candidate_for_feature_set(comparison, PRIMARY_FEATURE_SET)
     key = (winner["feature_set"], winner["model"])
     model, features, _ = fitted[key]
-    threshold = _best_f1_threshold(valid[TARGET].to_numpy(), model.predict_proba(valid[features])[:, 1])
+    threshold = _best_f1_threshold(valid[TARGET].to_numpy(), fitted[key][2])
     test_prob = model.predict_proba(test[features])[:, 1]
     final_metrics = _metrics(test[TARGET], test_prob, threshold)
     final_metrics_05 = _metrics(test[TARGET], test_prob, 0.5)
@@ -154,7 +240,8 @@ def fit_evaluate(df: pd.DataFrame, out_dir: str | Path) -> dict:
         "test_metrics_at_selected_threshold": final_metrics,
         "test_metrics_at_0_5": final_metrics_05,
         "validation_selection_rule": "highest validation PR-AUC among non-dummy models; ties broken by table order",
-        "threshold_rule": "validation-set F1 maximum; operational threshold requires business costs",
+        "primary_feature_policy": "exclude Status and Customer Value due their brief definitions; retain all-feature performance as a sensitivity comparison",
+        "threshold_rule": "exact validation-set F1 maximum across observed-score thresholds; highest threshold wins ties",
         "split_rule": "stratified group splits on identical predictor profiles"}
     (models_dir / "model_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     pd.DataFrame([{"threshold_rule": "validation max F1", **final_metrics},
@@ -190,5 +277,6 @@ def fit_evaluate(df: pd.DataFrame, out_dir: str | Path) -> dict:
     fig.tight_layout(); fig.savefig(figures_dir / "feature_importance.png", dpi=180); plt.close(fig)
 
     return {"model": model, "metadata": metadata, "comparison": comparison,
+            "feature_set_comparison": feature_set_comparison,
             "importance": imp, "train": train, "validation": valid, "test": test,
             "test_probability": test_prob, "test_rows": test_rows, "threshold": threshold}

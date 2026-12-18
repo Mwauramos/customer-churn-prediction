@@ -49,3 +49,16 @@ def test_validation_rejects_duplicate_column_names():
     df.columns = ["churn" if i == 1 else column for i, column in enumerate(df.columns)]
     with pytest.raises(ValueError, match="Duplicate column names"):
         validate_data(df)
+
+
+def test_validation_rejects_missing_source_column():
+    df = load_data(ROOT / "data" / "raw" / "Customer Churn.csv").drop(columns=["status"])
+    with pytest.raises(ValueError, match="Missing required columns.*status"):
+        validate_data(df)
+
+
+def test_validation_rejects_unexpected_source_column():
+    df = load_data(ROOT / "data" / "raw" / "Customer Churn.csv")
+    df["future_feature"] = 0
+    with pytest.raises(ValueError, match="Unexpected columns.*future_feature"):
+        validate_data(df)

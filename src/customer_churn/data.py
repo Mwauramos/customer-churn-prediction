@@ -37,6 +37,9 @@ def validate_data(df: pd.DataFrame) -> dict:
     missing_columns = sorted(required - set(df.columns))
     if missing_columns:
         raise ValueError(f"Missing required columns: {missing_columns}")
+    unexpected_columns = sorted(set(df.columns) - required)
+    if unexpected_columns:
+        raise ValueError(f"Unexpected columns found: {unexpected_columns}")
     if df.empty:
         raise ValueError("Dataset has no rows")
     if df.isna().any().any():
