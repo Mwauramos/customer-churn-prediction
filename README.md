@@ -1,4 +1,6 @@
-# Customer Churn Prediction & Revenue Risk Analytics
+# Customer Churn Prediction & Customer Value Exposure
+
+[Open the interactive demo](https://mwauramos-customer-churn.streamlit.app)
 
 I developed this end-to-end churn analysis using the Iranian Churn dataset from the [UCI Machine Learning Repository](https://doi.org/10.24432/C5JW3Z). The project investigates whether customer attributes can estimate churn risk and how those estimates could support carefully qualified retention planning.
 
