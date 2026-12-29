@@ -15,9 +15,10 @@ META_PATH = ROOT / "models" / "model_metadata.json"
 REPORTS = ROOT / "reports"
 
 st.set_page_config(page_title="Customer Churn Risk Analytics", page_icon="📊", layout="wide")
-st.title("Customer Churn Prediction & Risk Analytics")
-st.caption("UCI Iranian Churn · exploratory portfolio analysis")
-st.warning("Predictions are estimates from one anonymized historical dataset. They do not establish causes, identify real customers, verify revenue, or prove that a retention action will work.")
+st.caption("CUSTOMER RETENTION  /  UCI IRANIAN CHURN")
+st.title("Which customers are likely to leave?")
+st.write("Compare model performance or open the risk demo to explore an anonymous customer example.")
+st.caption("One historical dataset. Scores cannot identify customers, establish causes or show how much revenue a retention campaign would save.")
 
 if not MODEL_PATH.exists() or not META_PATH.exists():
     st.error("Model outputs are missing. From the project root, run: .venv\\Scripts\\python.exe scripts\\run_analysis.py")
@@ -33,7 +34,7 @@ df = load_data(ROOT / "data" / "raw" / "Customer Churn.csv")
 features = metadata["features"]
 selected = test_metrics.iloc[0]
 
-overview, performance, risk_page, explain = st.tabs(["Overview", "Model performance", "Customer risk demo", "Drivers & limits"])
+overview, performance, risk_page, explain = st.tabs(["Overview", "Models", "Risk demo", "Drivers & limits"])
 with overview:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Records", f"{len(df):,}")
